@@ -1,0 +1,517 @@
+// GRC-Tool Database Schema
+// BSI IT-Grundschutz (200-1/200-2/200-4) + DORA (EU 2022/2554)
+// Database: Supabase PostgreSQL with RLS
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Enums ───────────────────────────────────────────────────────────
+
+enum ProtectionLevel {
+  normal
+  hoch
+  sehr_hoch
+}
+
+enum AssetLayer {
+  geschaeftsprozess
+  granularer_prozess
+  informationswert
+  anwendung
+  dienstleister
+  it_system
+  raeumlichkeit
+}
+
+enum MeasureStatus {
+  geplant
+  in_umsetzung
+  umgesetzt
+  entbehrlich
+}
+
+enum RequirementLevel {
+  basis
+  standard
+  erhoeht
+}
+
+enum ControlType {
+  manuell
+  automatisiert
+  semi_automatisiert
+}
+
+enum ControlFrequency {
+  taeglich
+  monatlich
+  quartalsweise
+  jaehrlich
+}
+
+enum ControlResult {
+  bestanden
+  nicht_bestanden
+  teilweise_bestanden
+  ausstehend
+}
+
+enum RiskLikelihood {
+  sehr_gering
+  gering
+  mittel
+  hoch
+  sehr_hoch
+}
+
+enum RiskImpact {
+  sehr_gering
+  gering
+  mittel
+  hoch
+  sehr_hoch
+}
+
+enum RiskLevel {
+  gering
+  mittel
+  hoch
+  sehr_hoch
+}
+
+enum CriticalityRating {
+  niedrig
+  mittel
+  hoch
+  kritisch
+}
+
+enum DoraReportStatus {
+  initial
+  zwischenbericht
+  abschluss
+}
+
+enum FindingStatus {
+  offen
+  in_bearbeitung
+  geschlossen
+}
+
+enum TreatmentStrategy {
+  vermeiden
+  vermindern
+  uebertragen
+  akzeptieren
+}
+
+// ─── Assets (BSI 200-2 Strukturanalyse) ─────────────────────────────
+
+model Asset {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id   String   @db.Uuid
+  created_by  String   @db.Uuid
+  created_at  DateTime @default(now()) @db.Timestamptz
+  updated_at  DateTime @default(now()) @updatedAt @db.Timestamptz
+
+  name         String
+  description  String?
+  layer        AssetLayer
+  jira_asset_id String?
+
+  // Direct protection needs (manually assessed)
+  vertraulichkeit ProtectionLevel @default(normal)
+  integritaet     ProtectionLevel @default(normal)
+  verfuegbarkeit  ProtectionLevel @default(normal)
+
+  // Inherited protection needs (calculated via Maximumprinzip)
+  inherited_vertraulichkeit ProtectionLevel?
+  inherited_integritaet     ProtectionLevel?
+  inherited_verfuegbarkeit  ProtectionLevel?
+
+  // DORA Chapter II
+  criticality_rating CriticalityRating?
+
+  // Hierarchy
+  parent_asset_id String? @db.Uuid
+  parent          Asset?  @relation("AssetHierarchy", fields: [parent_asset_id], references: [id])
+  children        Asset[] @relation("AssetHierarchy")
+
+  // Relations
+  dependencies_as_source AssetDependency[] @relation("DepSource")
+  dependencies_as_target AssetDependency[] @relation("DepTarget")
+  baustein_assignments   AssetBausteinAssignment[]
+  measures               Measure[]
+  risk_assessments       RiskAssessment[]
+  ict_provider           IctProvider?
+  business_impact_analysis BusinessImpactAnalysis?
+
+  @@index([tenant_id])
+  @@index([parent_asset_id])
+  @@index([layer])
+  @@index([criticality_rating])
+  @@map("assets")
+}
+
+model AssetDependency {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id   String   @db.Uuid
+  created_by  String   @db.Uuid
+  created_at  DateTime @default(now()) @db.Timestamptz
+  updated_at  DateTime @default(now()) @updatedAt @db.Timestamptz
+
+  source_asset_id String @db.Uuid
+  target_asset_id String @db.Uuid
+  dependency_type String
+
+  source Asset @relation("DepSource", fields: [source_asset_id], references: [id], onDelete: Cascade)
+  target Asset @relation("DepTarget", fields: [target_asset_id], references: [id], onDelete: Cascade)
+
+  @@unique([source_asset_id, target_asset_id])
+  @@index([tenant_id])
+  @@index([source_asset_id])
+  @@index([target_asset_id])
+  @@map("asset_dependencies")
+}
+
+// ─── BSI Building Blocks (Bausteine) ─────────────────────────────────
+
+model BsiBaustein {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id   String   @db.Uuid
+  created_by  String   @db.Uuid
+  created_at  DateTime @default(now()) @db.Timestamptz
+  updated_at  DateTime @default(now()) @updatedAt @db.Timestamptz
+
+  identifier  String  // e.g. "SYS.1.1", "APP.3.2"
+  title       String
+  description String?
+  layer       String  // ISMS, APP, SYS, NET, INF, OPS, etc.
+
+  requirements BsiRequirement[]
+  assignments  AssetBausteinAssignment[]
+
+  @@unique([tenant_id, identifier])
+  @@index([tenant_id])
+  @@index([layer])
+  @@map("bsi_bausteine")
+}
+
+model BsiRequirement {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id   String   @db.Uuid
+  created_by  String   @db.Uuid
+  created_at  DateTime @default(now()) @db.Timestamptz
+  updated_at  DateTime @default(now()) @updatedAt @db.Timestamptz
+
+  baustein_id String @db.Uuid
+  identifier  String  // e.g. "SYS.1.1.A1"
+  title       String
+  description String?
+  level       RequirementLevel
+
+  baustein BsiBaustein @relation(fields: [baustein_id], references: [id], onDelete: Cascade)
+  measures Measure[]
+
+  @@unique([tenant_id, identifier])
+  @@index([tenant_id])
+  @@index([baustein_id])
+  @@index([level])
+  @@map("bsi_requirements")
+}
+
+model AssetBausteinAssignment {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id   String   @db.Uuid
+  created_by  String   @db.Uuid
+  created_at  DateTime @default(now()) @db.Timestamptz
+  updated_at  DateTime @default(now()) @updatedAt @db.Timestamptz
+
+  asset_id    String @db.Uuid
+  baustein_id String @db.Uuid
+
+  asset    Asset       @relation(fields: [asset_id], references: [id], onDelete: Cascade)
+  baustein BsiBaustein @relation(fields: [baustein_id], references: [id], onDelete: Cascade)
+
+  @@unique([asset_id, baustein_id])
+  @@index([tenant_id])
+  @@index([asset_id])
+  @@index([baustein_id])
+  @@map("asset_baustein_assignments")
+}
+
+// ─── DORA Requirements ───────────────────────────────────────────────
+
+model DoraArticle {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id   String   @db.Uuid
+  created_by  String   @db.Uuid
+  created_at  DateTime @default(now()) @db.Timestamptz
+  updated_at  DateTime @default(now()) @updatedAt @db.Timestamptz
+
+  chapter        String
+  article_number String
+  title          String
+  description    String?
+
+  measures Measure[]
+
+  @@unique([tenant_id, article_number])
+  @@index([tenant_id])
+  @@index([chapter])
+  @@map("dora_articles")
+}
+
+// ─── Measures (Maßnahmen) ────────────────────────────────────────────
+
+model Measure {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id   String   @db.Uuid
+  created_by  String   @db.Uuid
+  created_at  DateTime @default(now()) @db.Timestamptz
+  updated_at  DateTime @default(now()) @updatedAt @db.Timestamptz
+
+  title                String
+  description          String?
+  status               MeasureStatus   @default(geplant)
+  asset_id             String?         @db.Uuid
+  responsible_user_id  String?         @db.Uuid
+  bsi_requirement_id   String?         @db.Uuid
+  dora_article_id      String?         @db.Uuid
+  due_date             DateTime?       @db.Date
+  completed_at         DateTime?       @db.Timestamptz
+
+  asset           Asset?          @relation(fields: [asset_id], references: [id])
+  bsi_requirement BsiRequirement? @relation(fields: [bsi_requirement_id], references: [id])
+  dora_article    DoraArticle?    @relation(fields: [dora_article_id], references: [id])
+  controls        Control[]
+  audit_findings  AuditFinding[]
+
+  @@index([tenant_id])
+  @@index([asset_id])
+  @@index([status])
+  @@index([bsi_requirement_id])
+  @@index([dora_article_id])
+  @@index([due_date])
+  @@map("measures")
+}
+
+// ─── Controls (Kontrollen) ───────────────────────────────────────────
+
+model Control {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id   String   @db.Uuid
+  created_by  String   @db.Uuid
+  created_at  DateTime @default(now()) @db.Timestamptz
+  updated_at  DateTime @default(now()) @updatedAt @db.Timestamptz
+
+  title            String
+  description      String?
+  measure_id       String          @db.Uuid
+  control_type     ControlType
+  frequency        ControlFrequency
+  last_executed_at DateTime?       @db.Timestamptz
+  next_due_at      DateTime?       @db.Timestamptz
+
+  measure    Measure            @relation(fields: [measure_id], references: [id], onDelete: Cascade)
+  executions ControlExecution[]
+
+  @@index([tenant_id])
+  @@index([measure_id])
+  @@index([next_due_at])
+  @@map("controls")
+}
+
+model ControlExecution {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id   String   @db.Uuid
+  created_by  String   @db.Uuid
+  created_at  DateTime @default(now()) @db.Timestamptz
+  updated_at  DateTime @default(now()) @updatedAt @db.Timestamptz
+
+  control_id  String        @db.Uuid
+  executed_at DateTime      @db.Timestamptz
+  executed_by String        @db.Uuid
+  result      ControlResult
+  evidence    String?
+  notes       String?
+
+  control Control @relation(fields: [control_id], references: [id], onDelete: Cascade)
+
+  @@index([tenant_id])
+  @@index([control_id])
+  @@index([executed_at])
+  @@map("control_executions")
+}
+
+// ─── Risk Assessments ────────────────────────────────────────────────
+
+model RiskAssessment {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id   String   @db.Uuid
+  created_by  String   @db.Uuid
+  created_at  DateTime @default(now()) @db.Timestamptz
+  updated_at  DateTime @default(now()) @updatedAt @db.Timestamptz
+
+  asset_id            String            @db.Uuid
+  title               String
+  description         String?
+  likelihood          RiskLikelihood
+  impact              RiskImpact
+  risk_level          RiskLevel
+  risk_owner_id       String?           @db.Uuid
+  treatment_strategy  TreatmentStrategy
+  residual_risk_level RiskLevel?
+
+  asset Asset @relation(fields: [asset_id], references: [id])
+
+  @@index([tenant_id])
+  @@index([asset_id])
+  @@index([risk_level])
+  @@map("risk_assessments")
+}
+
+// ─── DORA Incidents ──────────────────────────────────────────────────
+
+model DoraIncident {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id   String   @db.Uuid
+  created_by  String   @db.Uuid
+  created_at  DateTime @default(now()) @db.Timestamptz
+  updated_at  DateTime @default(now()) @updatedAt @db.Timestamptz
+
+  title              String
+  description        String?
+  dora_reportable    Boolean          @default(false)
+  detected_at        DateTime         @db.Timestamptz
+  initial_report_at  DateTime?        @db.Timestamptz
+  interim_report_at  DateTime?        @db.Timestamptz
+  final_report_at    DateTime?        @db.Timestamptz
+  report_status      DoraReportStatus?
+  affected_asset_ids String[]         @db.Uuid
+
+  @@index([tenant_id])
+  @@index([dora_reportable])
+  @@index([detected_at])
+  @@map("dora_incidents")
+}
+
+// ─── ICT Third-Party Providers ───────────────────────────────────────
+
+model IctProvider {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id   String   @db.Uuid
+  created_by  String   @db.Uuid
+  created_at  DateTime @default(now()) @db.Timestamptz
+  updated_at  DateTime @default(now()) @updatedAt @db.Timestamptz
+
+  name              String
+  description       String?
+  criticality_rating CriticalityRating
+  contract_end      DateTime?          @db.Date
+  exit_strategy     String?
+
+  // Link to asset of type 'dienstleister'
+  asset_id String? @unique @db.Uuid
+  asset    Asset?  @relation(fields: [asset_id], references: [id])
+
+  @@index([tenant_id])
+  @@index([criticality_rating])
+  @@index([contract_end])
+  @@map("ict_providers")
+}
+
+// ─── BCM ─────────────────────────────────────────────────────────────
+
+model BusinessImpactAnalysis {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id   String   @db.Uuid
+  created_by  String   @db.Uuid
+  created_at  DateTime @default(now()) @db.Timestamptz
+  updated_at  DateTime @default(now()) @updatedAt @db.Timestamptz
+
+  process_asset_id   String  @unique @db.Uuid
+  rto_hours          Int
+  rpo_hours          Int
+  mtpd_hours         Int?
+  impact_description String?
+
+  process_asset Asset @relation(fields: [process_asset_id], references: [id])
+
+  @@index([tenant_id])
+  @@map("business_impact_analyses")
+}
+
+// ─── Audit Findings ──────────────────────────────────────────────────
+
+model AuditFinding {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id   String   @db.Uuid
+  created_by  String   @db.Uuid
+  created_at  DateTime @default(now()) @db.Timestamptz
+  updated_at  DateTime @default(now()) @updatedAt @db.Timestamptz
+
+  title              String
+  description        String?
+  source             String // internal_audit, external_audit, control_execution
+  status             FindingStatus    @default(offen)
+  related_measure_id String?          @db.Uuid
+  due_date           DateTime?        @db.Date
+
+  related_measure Measure? @relation(fields: [related_measure_id], references: [id])
+
+  @@index([tenant_id])
+  @@index([status])
+  @@index([related_measure_id])
+  @@map("audit_findings")
+}
+
+// ─── KPI Snapshots ───────────────────────────────────────────────────
+
+model KpiSnapshot {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id   String   @db.Uuid
+  created_by  String   @db.Uuid
+  created_at  DateTime @default(now()) @db.Timestamptz
+  updated_at  DateTime @default(now()) @updatedAt @db.Timestamptz
+
+  snapshot_date               DateTime @db.Date
+  measure_implementation_rate Float    // 0-100
+  control_effectiveness_rate  Float    // 0-100
+  maturity_level              Int      // 1-5
+  open_findings_count         Int
+  overdue_measures_count      Int
+  risk_score_avg              Float
+
+  @@unique([tenant_id, snapshot_date])
+  @@index([tenant_id])
+  @@index([snapshot_date])
+  @@map("kpi_snapshots")
+}
+
+// ─── Audit Log ───────────────────────────────────────────────────────
+
+model AuditLog {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id   String   @db.Uuid
+  created_at  DateTime @default(now()) @db.Timestamptz
+
+  user_id     String   @db.Uuid
+  table_name  String
+  record_id   String   @db.Uuid
+  action      String   // INSERT, UPDATE, DELETE
+  old_values  Json?
+  new_values  Json?
+
+  @@index([tenant_id])
+  @@index([table_name, record_id])
+  @@index([user_id])
+  @@index([created_at])
+  @@map("audit_logs")
+}
