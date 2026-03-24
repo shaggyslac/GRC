@@ -1,0 +1,19 @@
+{
+  "name": "grc-tool",
+  "private": true,
+  "version": "0.1.0",
+  "description": "GRC-Plattform: ISMS nach BSI IT-Grundschutz mit DORA-Overlay",
+  "scripts": {
+    "dev": "pnpm --filter @grc/web dev",
+    "build": "pnpm --filter @grc/web build",
+    "lint": "pnpm --filter @grc/web lint",
+    "test": "pnpm -r test",
+    "db:migrate": "cd backend && npx prisma migrate deploy",
+    "db:generate": "cd backend && npx prisma generate",
+    "db:seed": "cd backend && npx prisma db seed"
+  },
+  "engines": {
+    "node": ">=18",
+    "pnpm": ">=9"
+  }
+}

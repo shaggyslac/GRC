@@ -1,0 +1,23 @@
+{
+  "name": "@grc/assets",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./components": "./src/components/index.ts",
+    "./components/*": "./src/components/*",
+    "./hooks/*": "./src/hooks/*",
+    "./pages/*": "./src/pages/*"
+  },
+  "dependencies": {
+    "@grc/shared": "workspace:*",
+    "@tanstack/react-query": "^5.95.2"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  }
+}
