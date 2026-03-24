@@ -364,6 +364,7 @@ interface AssetPickerProps {
 }
 
 const PICKER_LAYERS: { layer: AssetLayer | AssetLayer[]; label: string; icon: string }[] = [
+  { layer: ['grouped_process', 'geschaeftsprozess'], label: 'Gruppierte Prozesse', icon: '📦' },
   { layer: ['granularer_prozess'], label: 'Granulare Prozesse', icon: '⚙️' },
   { layer: ['informationswert'], label: 'Informationswerte', icon: '📄' },
   { layer: ['anwendung'], label: 'Anwendungen', icon: '💻' },
