@@ -1,0 +1,1177 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GRC-Tool — Dashboard-Konzept v2 (BSI 200-2 + DORA CIF)</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --surface2: #242836;
+    --border: #2e3345;
+    --text: #e4e7ef;
+    --text-muted: #8b90a5;
+    --primary: #6366f1;
+    --primary-light: #818cf8;
+    --green: #22c55e;
+    --yellow: #eab308;
+    --red: #ef4444;
+    --blue: #3b82f6;
+    --orange: #f97316;
+    --cyan: #06b6d4;
+    --kern: #ef4444;
+    --standard: #eab308;
+    --basis: #22c55e;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
+  .container { max-width: 1400px; margin: 0 auto; padding: 24px; }
+  h1 { font-size: 28px; font-weight: 700; margin-bottom: 8px; }
+  h2 { font-size: 20px; font-weight: 600; margin-bottom: 12px; }
+  h3 { font-size: 16px; font-weight: 600; margin-bottom: 8px; color: var(--text-muted); }
+  .subtitle { color: var(--text-muted); font-size: 14px; margin-bottom: 32px; }
+
+  .tabs { display: flex; gap: 4px; margin-bottom: 32px; border-bottom: 1px solid var(--border); overflow-x: auto; }
+  .tab { padding: 10px 16px; background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 13px; font-weight: 500; border-bottom: 2px solid transparent; transition: all 0.2s; white-space: nowrap; }
+  .tab:hover { color: var(--text); }
+  .tab.active { color: var(--primary-light); border-bottom-color: var(--primary); }
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+
+  .bsi-flow { display: flex; gap: 0; margin-bottom: 40px; overflow-x: auto; padding: 8px 0; }
+  .flow-step { display: flex; align-items: center; }
+  .flow-box { padding: 12px 20px; border-radius: 10px; font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.2s; white-space: nowrap; border: 2px solid transparent; position: relative; }
+  .flow-box.done { background: rgba(34,197,94,0.12); color: var(--green); border-color: rgba(34,197,94,0.3); }
+  .flow-box.current { background: rgba(99,102,241,0.15); color: var(--primary-light); border-color: var(--primary); box-shadow: 0 0 20px rgba(99,102,241,0.2); }
+  .flow-box.upcoming { background: var(--surface); color: var(--text-muted); border-color: var(--border); }
+  .flow-box:hover { transform: translateY(-2px); }
+  .flow-box .badge { position: absolute; top: -8px; right: -8px; background: var(--green); color: #fff; font-size: 10px; padding: 2px 6px; border-radius: 10px; }
+  .flow-box .badge.warn { background: var(--yellow); color: #000; }
+  .flow-box .badge.empty { background: var(--border); color: var(--text-muted); }
+  .flow-arrow { padding: 0 8px; color: var(--border); font-size: 18px; }
+
+  .section { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 24px; margin-bottom: 24px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+  .card { background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 20px; transition: all 0.2s; }
+  .card:hover { border-color: var(--primary); transform: translateY(-1px); }
+  .card-label { font-size: 12px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; }
+  .card-value { font-size: 28px; font-weight: 700; }
+  .card-sub { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+
+  .nav-group { padding: 12px 12px 4px; }
+  .nav-group-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: var(--text-muted); padding: 0 8px; margin-bottom: 4px; }
+  .nav-item { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 8px; font-size: 13px; color: var(--text-muted); cursor: pointer; transition: all 0.15s; margin-bottom: 1px; }
+  .nav-item:hover { background: var(--surface2); color: var(--text); }
+  .nav-item.active { background: rgba(99,102,241,0.15); color: var(--primary-light); font-weight: 600; }
+  .nav-item .icon { width: 18px; text-align: center; font-size: 14px; }
+  .nav-item .count { margin-left: auto; font-size: 11px; background: var(--surface2); padding: 1px 6px; border-radius: 8px; }
+
+  .progress-row { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+  .progress-label { font-size: 13px; color: var(--text-muted); min-width: 200px; }
+  .progress-bar { flex: 1; height: 8px; background: var(--surface2); border-radius: 4px; overflow: hidden; }
+  .progress-fill { height: 100%; border-radius: 4px; }
+
+  .matrix { width: 100%; border-collapse: collapse; }
+  .matrix th, .matrix td { padding: 10px 14px; text-align: left; font-size: 13px; border-bottom: 1px solid var(--border); }
+  .matrix th { color: var(--text-muted); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; }
+
+  .pill { display: inline-block; padding: 3px 10px; border-radius: 12px; font-size: 11px; font-weight: 600; }
+  .pill.green { background: rgba(34,197,94,0.15); color: var(--green); }
+  .pill.yellow { background: rgba(234,179,8,0.15); color: var(--yellow); }
+  .pill.red { background: rgba(239,68,68,0.15); color: var(--red); }
+  .pill.blue { background: rgba(59,130,246,0.15); color: var(--blue); }
+  .pill.orange { background: rgba(249,115,22,0.15); color: var(--orange); }
+  .pill.cyan { background: rgba(6,182,212,0.15); color: var(--cyan); }
+  .pill.muted { background: var(--surface2); color: var(--text-muted); }
+  .pill.kern { background: rgba(239,68,68,0.15); color: var(--kern); border: 1px solid rgba(239,68,68,0.3); }
+  .pill.standard { background: rgba(234,179,8,0.15); color: var(--standard); border: 1px solid rgba(234,179,8,0.3); }
+  .pill.basis { background: rgba(34,197,94,0.15); color: var(--basis); border: 1px solid rgba(34,197,94,0.3); }
+
+  .info-box { background: rgba(99,102,241,0.08); border: 1px solid rgba(99,102,241,0.2); border-radius: 10px; padding: 16px 20px; margin-bottom: 24px; font-size: 14px; line-height: 1.6; }
+  .info-box strong { color: var(--primary-light); }
+
+  .annotation { position: relative; background: rgba(249,115,22,0.08); border-left: 3px solid var(--orange); padding: 12px 16px; margin: 16px 0; border-radius: 0 8px 8px 0; font-size: 13px; color: var(--orange); }
+
+  .compare-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 32px; }
+  .compare-col { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+  .compare-col.old { border-color: rgba(239,68,68,0.3); }
+  .compare-col.new { border-color: rgba(34,197,94,0.3); }
+  .compare-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 12px; }
+  .compare-label.old { color: var(--red); }
+  .compare-label.new { color: var(--green); }
+
+  .check-list { list-style: none; }
+  .check-list li { padding: 6px 0; font-size: 13px; display: flex; align-items: flex-start; gap: 8px; }
+  .check-list li::before { content: '✓'; color: var(--green); font-weight: 700; }
+  .check-list.cross li::before { content: '✗'; color: var(--red); }
+
+  .stepper { display: flex; gap: 0; margin-bottom: 32px; }
+  .step { flex: 1; text-align: center; position: relative; }
+  .step-circle { width: 36px; height: 36px; border-radius: 50%; margin: 0 auto 8px; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 700; }
+  .step.done .step-circle { background: var(--green); color: #fff; }
+  .step.current .step-circle { background: var(--primary); color: #fff; box-shadow: 0 0 16px rgba(99,102,241,0.4); }
+  .step.upcoming .step-circle { background: var(--surface2); color: var(--text-muted); border: 2px solid var(--border); }
+  .step-label { font-size: 11px; color: var(--text-muted); }
+  .step.current .step-label { color: var(--primary-light); font-weight: 600; }
+  .step-line { position: absolute; top: 18px; left: calc(50% + 18px); right: calc(-50% + 18px); height: 2px; background: var(--border); }
+  .step.done .step-line { background: var(--green); }
+  .step:last-child .step-line { display: none; }
+
+  .assess-grid { display: grid; grid-template-columns: 200px repeat(4, 1fr); gap: 1px; background: var(--border); border-radius: 10px; overflow: hidden; margin-bottom: 16px; }
+  .assess-cell { padding: 12px; background: var(--surface); font-size: 13px; }
+  .assess-cell.header { background: var(--surface2); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted); text-align: center; }
+  .assess-cell.row-label { background: var(--surface2); font-weight: 500; display: flex; align-items: center; gap: 8px; }
+  .assess-cell .dot { width: 8px; height: 8px; border-radius: 50%; }
+  .assess-cell .dot.green { background: var(--green); }
+  .assess-cell .dot.yellow { background: var(--yellow); }
+  .assess-cell .dot.red { background: var(--red); }
+  .assess-select { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; font-size: 12px; }
+  .assess-select.prefilled { border-color: rgba(99,102,241,0.3); background: rgba(99,102,241,0.05); }
+  .justify-btn { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--primary-light); background: none; border: 1px solid rgba(99,102,241,0.3); padding: 3px 8px; border-radius: 6px; cursor: pointer; margin-top: 4px; }
+  .justify-btn.has-text { color: var(--green); border-color: rgba(34,197,94,0.3); }
+
+  /* CIF Flow Diagram */
+  .cif-flow { display: flex; flex-direction: column; gap: 2px; font-family: monospace; font-size: 13px; padding: 16px; }
+  .cif-row { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-radius: 8px; transition: all 0.2s; }
+  .cif-row:hover { background: var(--surface2); }
+  .cif-category { min-width: 320px; }
+  .cif-arrow { color: var(--border); }
+  .cif-level { min-width: 100px; }
+  .cif-status { min-width: 120px; }
+  .cif-divider { border: none; border-top: 1px dashed var(--border); margin: 8px 0; }
+
+  /* Escalation diagram */
+  .escalation-box { background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 12px; }
+  .escalation-box.highlight { border-color: var(--red); background: rgba(239,68,68,0.05); }
+  .esc-arrow { text-align: center; font-size: 20px; color: var(--red); padding: 4px 0; }
+
+  /* Anforderungsstufe badges */
+  .stufe-badge { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 8px; font-size: 13px; font-weight: 600; }
+  .stufe-badge.kern { background: rgba(239,68,68,0.12); color: var(--red); border: 1px solid rgba(239,68,68,0.3); }
+  .stufe-badge.standard { background: rgba(234,179,8,0.12); color: var(--yellow); border: 1px solid rgba(234,179,8,0.3); }
+  .stufe-badge.basis { background: rgba(34,197,94,0.12); color: var(--green); border: 1px solid rgba(34,197,94,0.3); }
+
+  @media (max-width: 1000px) {
+    .compare-grid { grid-template-columns: 1fr; }
+    .assess-grid { grid-template-columns: 140px repeat(4, 1fr); font-size: 11px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <h1>GRC-Tool — Dashboard-Konzept v2</h1>
+  <p class="subtitle">BSI 200-2 Flow · DORA CIF-Klassifizierung · Prozesskategorisierung · Schutzbedarfsfeststellung mit Impact Matrix</p>
+
+  <div class="tabs">
+    <button class="tab active" onclick="showTab('overview')">Konzeptübersicht</button>
+    <button class="tab" onclick="showTab('cif')">CIF & Prozesskategorien</button>
+    <button class="tab" onclick="showTab('navigation')">Navigation (Vorher/Nachher)</button>
+    <button class="tab" onclick="showTab('assessment')">Schutzbedarfs-UX</button>
+    <button class="tab" onclick="showTab('justification')">Justification-Flow</button>
+    <button class="tab" onclick="showTab('modellierung')">Modellierung (BSI + DORA)</button>
+    <button class="tab" onclick="showTab('inheritance')">Vererbung & Heatmap</button>
+  </div>
+
+  <!-- ═══════════════════════════════════════════ TAB 1: Konzept ═══════════════════════════════════════════ -->
+  <div id="overview" class="tab-content active">
+    <div class="info-box">
+      <strong>Kernidee:</strong> Das Dashboard bildet den BSI 200-2 Flow als Stepper-Navigation ab. Assets sind reine Erfassung (Phase 1).
+      Der Schutzbedarf (Phase 2) ist der zentrale Bewertungsbereich — hier fließen Impact-Matrix, Justification, CIF-Einstufung und Vererbung zusammen.
+      Die DORA-Prozesskategorisierung (Kern/Standard/Basis) ist keine separate Seite, sondern ein Attribut jedes Prozesses,
+      das aus Schutzbedarf + SPOF-Analyse automatisch abgeleitet wird.
+    </div>
+
+    <h2>BSI 200-2 Flow als Dashboard-Phasen</h2>
+    <div class="bsi-flow">
+      <div class="flow-step">
+        <div class="flow-box done"><span class="badge">512</span>1. Strukturanalyse</div>
+      </div>
+      <span class="flow-arrow">→</span>
+      <div class="flow-step">
+        <div class="flow-box current"><span class="badge warn">34%</span>2. Schutzbedarf & CIF</div>
+      </div>
+      <span class="flow-arrow">→</span>
+      <div class="flow-step">
+        <div class="flow-box upcoming"><span class="badge empty">0</span>3. Modellierung</div>
+      </div>
+      <span class="flow-arrow">→</span>
+      <div class="flow-step">
+        <div class="flow-box upcoming"><span class="badge empty">—</span>4. Grundschutz-Check</div>
+      </div>
+      <span class="flow-arrow">→</span>
+      <div class="flow-step">
+        <div class="flow-box upcoming"><span class="badge empty">—</span>5. Risikoanalyse</div>
+      </div>
+      <span class="flow-arrow">→</span>
+      <div class="flow-step">
+        <div class="flow-box upcoming"><span class="badge empty">—</span>6. Betrieb</div>
+      </div>
+    </div>
+
+    <h2>Dashboard-Bereiche</h2>
+    <div class="cards">
+      <div class="card">
+        <div class="card-label">Phase 1 — Strukturanalyse</div>
+        <div class="card-value" style="font-size:18px;">Assets</div>
+        <div class="card-sub">
+          Reine Erfassung: JSM-Import, 10-Ebenen-Hierarchie, Verknüpfungen.<br>
+          Hier wird auch die <strong>Prozesskategorie</strong> gesetzt: Kernprozess, krit. Unterstützungsprozess, Unterstützungsprozess, Managementprozess.<br>
+          <strong>Kein Schutzbedarf hier — nur Stammdaten.</strong>
+        </div>
+      </div>
+      <div class="card" style="border-color: rgba(99,102,241,0.4);">
+        <div class="card-label">Phase 2 — Schutzbedarfsfeststellung & CIF</div>
+        <div class="card-value" style="font-size:18px;">Bewertung</div>
+        <div class="card-sub">
+          Impact-Matrix (6 Types × 4 Schutzziele) pro Informationswert.<br>
+          Justification pro treibendem Impact.<br>
+          <strong>CIF-Einstufung:</strong> Automatisch aus Prozesskategorie + Schutzbedarf + SPOF-Analyse.<br>
+          <strong>Anforderungsstufe:</strong> Basis / Standard / Kern — bestimmt Schutzmaßnahmen-Level.
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-label">Phase 3 — Modellierung</div>
+        <div class="card-value" style="font-size:18px;">BSI-Bausteine + DORA-Anforderungen</div>
+        <div class="card-sub">
+          <strong>Zwei Kataloge, eine Phase:</strong><br>
+          Tab 1: BSI-Bausteine → asset-bezogen (SYS, APP, INF), gefiltert nach Anforderungsstufe.<br>
+          Tab 2: DORA-Anforderungen → prozess-/funktionsbezogen (5 Säulen: ICT Risk, Incidents, Testing, Third-Party, Info Sharing).
+          Kern/CIF → volle DORA-Pflichten, Standard → reduziert, Basis → nur Grundpflichten.
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-label">Phase 4 — Grundschutz-Check</div>
+        <div class="card-value" style="font-size:18px;">Maßnahmen & Kontrollen</div>
+        <div class="card-sub">
+          Soll-Ist-Vergleich. Kern-Prozesse erhalten volle DORA-Anforderungen:<br>
+          TLPT, erweiterte Meldepflichten, strenge ICT-Drittanbieter-Anforderungen.
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-label">Phase 5 — Risikoanalyse</div>
+        <div class="card-value" style="font-size:18px;">Risiken</div>
+        <div class="card-sub">Ergänzende Risikoanalyse für erhöhten Schutzbedarf (Kern + Standard mit SPOF-Risiko).</div>
+      </div>
+      <div class="card">
+        <div class="card-label">Phase 6 — Betrieb & Reporting</div>
+        <div class="card-value" style="font-size:18px;">Incidents · Audit · BCM · KPIs</div>
+        <div class="card-sub">Laufender Betrieb: Incident-Meldung (DORA-Fristen), Audit-Findings, Business Continuity, KPI-Reporting.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════ TAB 2: CIF ═══════════════════════════════════════════ -->
+  <div id="cif" class="tab-content">
+    <h2>Prozesskategorisierung & CIF-Einstufung nach DORA</h2>
+
+    <div class="info-box">
+      <strong>Tangany-Modell:</strong> 4 Prozesskategorien werden auf 3 Anforderungsstufen (Basis / Standard / Kern) abgebildet.
+      Nur Kern-Prozesse sind CIFs (Critical and Important Functions). Die Einstufung ist dynamisch —
+      kritische Unterstützungsprozesse können durch SPOF-Erkennung zur Kern-Stufe aufsteigen.
+    </div>
+
+    <h3>Die vier Prozesskategorien → drei Anforderungsstufen</h3>
+    <div class="section">
+      <div class="cif-flow">
+        <div class="cif-row">
+          <span class="cif-category">Managementprozesse <span style="color:var(--text-muted);font-size:11px;">(Governance, Strategie, Planung)</span></span>
+          <span class="cif-arrow">────►</span>
+          <span class="cif-level"><span class="stufe-badge basis">Basis</span></span>
+          <span class="cif-status"><span class="pill muted">nie CIF</span></span>
+        </div>
+        <div class="cif-row">
+          <span class="cif-category">Unterstützungsprozesse <span style="color:var(--text-muted);font-size:11px;">(HR, Facility, allg. IT-Admin)</span></span>
+          <span class="cif-arrow">────►</span>
+          <span class="cif-level"><span class="stufe-badge basis">Basis</span></span>
+          <span class="cif-status"><span class="pill muted">nie CIF</span></span>
+        </div>
+        <hr class="cif-divider">
+        <div class="cif-row">
+          <span class="cif-category">Krit. Unterstützungsprozesse <span style="color:var(--text-muted);font-size:11px;">(Key Mgmt, Monitoring, Auth)</span></span>
+          <span class="cif-arrow">────►</span>
+          <span class="cif-level"><span class="stufe-badge standard">Standard</span></span>
+          <span class="cif-status"><span class="pill yellow">kein CIF</span></span>
+        </div>
+        <div class="cif-row" style="background: rgba(239,68,68,0.05); border-radius: 8px;">
+          <span class="cif-category">Krit. Unterstützungsproz. <strong style="color:var(--red);">+ SPOF</strong> <span style="color:var(--text-muted);font-size:11px;">(kein Failover)</span></span>
+          <span class="cif-arrow" style="color:var(--red);">──▲─►</span>
+          <span class="cif-level"><span class="stufe-badge kern">Kern</span></span>
+          <span class="cif-status"><span class="pill red">= CIF</span></span>
+        </div>
+        <hr class="cif-divider">
+        <div class="cif-row" style="background: rgba(239,68,68,0.05); border-radius: 8px;">
+          <span class="cif-category"><strong>Kernprozesse</strong> <span style="color:var(--text-muted);font-size:11px;">(Kryptoverwahrung, Transaktionen, Wallet-Zugang)</span></span>
+          <span class="cif-arrow" style="color:var(--red);">────►</span>
+          <span class="cif-level"><span class="stufe-badge kern">Kern</span></span>
+          <span class="cif-status"><span class="pill red">immer CIF</span></span>
+        </div>
+      </div>
+    </div>
+
+    <h3>SPOF-Eskalationslogik (automatisch im Tool)</h3>
+    <div class="section">
+      <div style="max-width: 700px; margin: 0 auto;">
+        <div class="escalation-box">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <div>
+              <strong>Krit. Unterstützungsprozess</strong><br>
+              <span style="font-size:12px; color:var(--text-muted);">z.B. "Schlüsselverwaltung (Key Management)"</span>
+            </div>
+            <span class="stufe-badge standard">Standard</span>
+          </div>
+        </div>
+        <div class="esc-arrow">▼ SPOF-Prüfung</div>
+        <div class="section" style="padding: 16px; margin-bottom: 12px; background: var(--surface2);">
+          <div style="font-size: 13px;">
+            <div style="margin-bottom: 8px;"><strong>3 Prüfkriterien:</strong></div>
+            <div style="display: flex; gap: 16px;">
+              <div style="flex:1; padding: 10px; background: var(--surface); border-radius: 8px; border: 1px solid var(--border);">
+                <div style="font-size:11px; color:var(--text-muted); margin-bottom:4px;">1. Redundanz</div>
+                <div>Failover vorhanden?</div>
+                <div style="color: var(--red); font-weight: 600; margin-top: 4px;">Nein ✗</div>
+              </div>
+              <div style="flex:1; padding: 10px; background: var(--surface); border-radius: 8px; border: 1px solid var(--border);">
+                <div style="font-size:11px; color:var(--text-muted); margin-bottom:4px;">2. Alternativer Lieferant</div>
+                <div>Zweiter Anbieter?</div>
+                <div style="color: var(--red); font-weight: 600; margin-top: 4px;">Nein ✗</div>
+              </div>
+              <div style="flex:1; padding: 10px; background: var(--surface); border-radius: 8px; border: 1px solid var(--border);">
+                <div style="font-size:11px; color:var(--text-muted); margin-bottom:4px;">3. Manueller Workaround</div>
+                <div>Innerhalb RTO möglich?</div>
+                <div style="color: var(--red); font-weight: 600; margin-top: 4px;">Nein ✗</div>
+              </div>
+            </div>
+            <div style="text-align:center; margin-top: 12px; font-size: 12px; color: var(--text-muted);">
+              Mindestens 1× "Nein" → SPOF erkannt → Eskalation zu Kern
+            </div>
+          </div>
+        </div>
+        <div class="esc-arrow">▼ Eskalation</div>
+        <div class="escalation-box highlight">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <div>
+              <strong>Schlüsselverwaltung</strong> <span class="pill red">= CIF</span><br>
+              <span style="font-size:12px; color:var(--text-muted);">Hochgestuft wegen SPOF — kein Failover für HSM-Infrastruktur</span>
+            </div>
+            <span class="stufe-badge kern">Kern</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <h3>Wie Schutzbedarf die CIF-Einstufung beeinflusst</h3>
+    <div class="section">
+      <div style="max-width: 700px; margin: 0 auto;">
+        <div class="escalation-box">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <div>
+              <strong>Asset:</strong> Private Keys (Informationswert)<br>
+              <span style="font-size:12px; color:var(--text-muted);">Schutzbedarf: C=sehr_hoch, I=sehr_hoch, A=hoch, AU=sehr_hoch</span>
+            </div>
+            <span class="pill red">sehr_hoch</span>
+          </div>
+        </div>
+        <div class="esc-arrow">▼ stützt Prozess</div>
+        <div class="escalation-box">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <div>
+              <strong>Prozess:</strong> Backup Key Recovery<br>
+              <span style="font-size:12px; color:var(--text-muted);">Kategorie: Kritischer Unterstützungsprozess</span>
+            </div>
+            <span class="stufe-badge standard">Standard</span>
+          </div>
+        </div>
+        <div class="esc-arrow">▼ SPOF-Prüfung ausgelöst (wegen sehr_hoch Asset)</div>
+        <div class="section" style="padding: 12px; margin-bottom: 12px; background: rgba(239,68,68,0.05); border-color: rgba(239,68,68,0.2);">
+          <div style="font-size: 13px; text-align: center;">
+            <strong style="color: var(--red);">Trigger:</strong> Asset mit Schutzbedarf "sehr_hoch" stützt krit. Unterstützungsprozess<br>
+            → System prüft automatisch auf SPOF<br>
+            → Wenn SPOF: Eskalation zu <span class="stufe-badge kern" style="font-size:11px;">Kern</span> + <span class="pill red">CIF</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <h3>Anforderungsstufen → Schutzmaßnahmen</h3>
+    <table class="matrix">
+      <thead>
+        <tr>
+          <th>Stufe</th>
+          <th>Prozesskategorien</th>
+          <th>CIF</th>
+          <th>Schutzmaßnahmen</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span class="stufe-badge basis">Basis</span></td>
+          <td>Managementprozesse, Unterstützungsprozesse</td>
+          <td><span class="pill muted">nie</span></td>
+          <td style="font-size:12px;">Standardzugriffskontrollen, regelmäßige Backups, Basismonitoring</td>
+        </tr>
+        <tr>
+          <td><span class="stufe-badge standard">Standard</span></td>
+          <td>Krit. Unterstützungsprozesse (ohne SPOF)</td>
+          <td><span class="pill yellow">nein</span></td>
+          <td style="font-size:12px;">+ verstärkte Zugriffskontrollen, Wiederherstellungspläne, Lieferantenbewertung</td>
+        </tr>
+        <tr style="background: rgba(239,68,68,0.03);">
+          <td><span class="stufe-badge kern">Kern</span></td>
+          <td>Kernprozesse + krit. Unterstützung mit SPOF</td>
+          <td><span class="pill red">CIF</span></td>
+          <td style="font-size:12px;">+ TLPT, erweiterte Meldepflichten, strenge ICT-Drittanbieter-Anforderungen, umfassende BCP, kontinuierliches Monitoring</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="annotation" style="margin-top: 20px;">
+      ⚡ <strong>Dynamische Einstufung:</strong> Wird ein SPOF behoben (z.B. Redundanz eingeführt), fällt der Prozess automatisch von Kern zurück auf Standard.
+      Das Tool zeigt diese Änderungen im Audit-Log und benachrichtigt den Verantwortlichen.
+    </div>
+
+    <h3>Lieferanten-Kaskade (DORA Art. 28-30)</h3>
+    <div class="section">
+      <div style="font-family: monospace; font-size: 13px; line-height: 2.2;">
+        <div>
+          <span class="stufe-badge kern" style="font-size:11px;">Kern</span>
+          Kryptoverwahrung (Kernprozess, CIF)
+        </div>
+        <div style="padding-left: 24px;">
+          └─ <span class="pill blue">Anwendung</span> Fireblocks
+          <span style="color:var(--text-muted);">→ stützt CIF</span>
+        </div>
+        <div style="padding-left: 48px;">
+          └─ <span class="pill orange">Dienstleister</span> <strong>Fireblocks Inc.</strong>
+          <span class="pill red">ICT-Dienstleister für CIF</span>
+        </div>
+        <div style="padding-left: 72px; color: var(--text-muted); font-size: 12px;">
+          → Verschärfte Vertragspflichten (Art. 28), Exit-Strategie Pflicht (Art. 28(8)),<br>
+          &nbsp;&nbsp;&nbsp;Monitoring (Art. 29), Meldepflicht an Aufsicht (Art. 30)
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════ TAB 3: Navigation ═══════════════════════════════════════════ -->
+  <div id="navigation" class="tab-content">
+    <h2>Sidebar: Vorher vs. Nachher</h2>
+
+    <div class="compare-grid">
+      <div class="compare-col old">
+        <div class="compare-label old">Aktuell (flache Liste, 13 Items, 9 Gruppen)</div>
+        <div style="border: none; background: none;">
+          <div class="nav-group">
+            <div class="nav-group-label">Übersicht</div>
+            <div class="nav-item"><span class="icon">📊</span> Dashboard</div>
+          </div>
+          <div class="nav-group">
+            <div class="nav-group-label">Strukturanalyse</div>
+            <div class="nav-item"><span class="icon">🖥️</span> Assets</div>
+            <div class="nav-item"><span class="icon">🛡️</span> Schutzbedarf</div>
+          </div>
+          <div class="nav-group">
+            <div class="nav-group-label">Kataloge</div>
+            <div class="nav-item"><span class="icon">📋</span> BSI-Bausteine</div>
+            <div class="nav-item"><span class="icon">⚠️</span> DORA</div>
+          </div>
+          <div class="nav-group">
+            <div class="nav-group-label">Compliance</div>
+            <div class="nav-item"><span class="icon">✅</span> Maßnahmen</div>
+            <div class="nav-item"><span class="icon">🔄</span> Kontrollen</div>
+          </div>
+          <div class="nav-group">
+            <div class="nav-group-label">Risikomanagement</div>
+            <div class="nav-item"><span class="icon">⚡</span> Risiken</div>
+          </div>
+          <div class="nav-group">
+            <div class="nav-group-label">DORA</div>
+            <div class="nav-item"><span class="icon">🏢</span> Dienstleister</div>
+            <div class="nav-item"><span class="icon">🚨</span> Incidents</div>
+          </div>
+          <div class="nav-group">
+            <div class="nav-group-label">BCM / Audit / Reporting</div>
+            <div class="nav-item"><span class="icon">🔁</span> BCM</div>
+            <div class="nav-item"><span class="icon">📝</span> Audit-Findings</div>
+            <div class="nav-item"><span class="icon">📈</span> KPIs</div>
+          </div>
+        </div>
+        <ul class="check-list cross" style="margin-top:16px;">
+          <li>9 Gruppen, 13 Items — überladen</li>
+          <li>CIF-Logik nicht sichtbar</li>
+          <li>DORA über 3 Gruppen verstreut</li>
+          <li>Anforderungsstufen nirgends dargestellt</li>
+          <li>Kein erkennbarer BSI-Flow</li>
+        </ul>
+      </div>
+
+      <div class="compare-col new">
+        <div class="compare-label new">Neu (BSI-Flow, 6 Phasen, 12 Items)</div>
+        <div style="border: none; background: none;">
+          <div class="nav-group">
+            <div class="nav-group-label">① Strukturanalyse</div>
+            <div class="nav-item active"><span class="icon">🖥️</span> Assets & Prozesse <span class="count">512</span></div>
+          </div>
+          <div class="nav-group">
+            <div class="nav-group-label">② Schutzbedarfsfeststellung</div>
+            <div class="nav-item"><span class="icon">🛡️</span> Bewertung <span class="count" style="background:rgba(234,179,8,0.2);color:#eab308;">34%</span></div>
+            <div class="nav-item"><span class="icon">🔥</span> Heatmap & CIF</div>
+          </div>
+          <div class="nav-group">
+            <div class="nav-group-label">③ Modellierung</div>
+            <div class="nav-item"><span class="icon">📋</span> BSI-Bausteine <span class="count">0</span></div>
+            <div class="nav-item"><span class="icon">🇪🇺</span> DORA-Anforderungen <span class="count">0</span></div>
+          </div>
+          <div class="nav-group">
+            <div class="nav-group-label">④ Grundschutz-Check</div>
+            <div class="nav-item"><span class="icon">✅</span> Maßnahmen</div>
+            <div class="nav-item"><span class="icon">🔄</span> Kontrollen</div>
+          </div>
+          <div class="nav-group">
+            <div class="nav-group-label">⑤ Risikoanalyse</div>
+            <div class="nav-item"><span class="icon">⚡</span> Risiken</div>
+          </div>
+          <div class="nav-group">
+            <div class="nav-group-label">⑥ Betrieb & Reporting</div>
+            <div class="nav-item"><span class="icon">🚨</span> Incidents</div>
+            <div class="nav-item"><span class="icon">📝</span> Audit & BCM</div>
+            <div class="nav-item"><span class="icon">📈</span> KPIs</div>
+          </div>
+        </div>
+        <ul class="check-list" style="margin-top:16px;">
+          <li>6 Gruppen = 6 BSI-Phasen (nummeriert)</li>
+          <li>CIF-Status in "Heatmap & CIF" integriert</li>
+          <li>Prozesskategorie in "Assets & Prozesse" setzbar</li>
+          <li>Anforderungsstufe wird automatisch abgeleitet</li>
+          <li>DORA-Anforderungen als eigener Modellierungs-Tab (nicht versteckt)</li>
+        </ul>
+      </div>
+    </div>
+
+    <h3>Wo lebt was? (Seiten-Mapping)</h3>
+    <table class="matrix" style="max-width: 900px;">
+      <thead><tr><th>Bisherige Seite</th><th>Neue Position</th><th>Änderung</th></tr></thead>
+      <tbody>
+        <tr><td>Dashboard</td><td>Bleibt "/" — zeigt BSI-Flow + CIF-Übersicht</td><td><span class="pill green">Erweitert</span></td></tr>
+        <tr><td>Assets</td><td>① Assets & Prozesse (+ Prozesskategorie-Attribut)</td><td><span class="pill yellow">Erweitert</span></td></tr>
+        <tr><td>Schutzbedarf</td><td>② Bewertung (Impact-Matrix + Justification)</td><td><span class="pill red">Komplett neu</span></td></tr>
+        <tr><td>— (neu)</td><td>② Heatmap & CIF (Heatmap + CIF-Status + SPOF)</td><td><span class="pill red">Neu</span></td></tr>
+        <tr><td>DORA (Katalog)</td><td>③ Modellierung → Tab "DORA-Anforderungen"</td><td><span class="pill red">Komplett neu</span></td></tr>
+        <tr><td>BSI-Bausteine</td><td>③ Modellierung → Tab "BSI-Bausteine"</td><td><span class="pill yellow">Erweitert</span></td></tr>
+        <tr><td>Maßnahmen</td><td>④ Maßnahmen</td><td><span class="pill muted">Umgruppiert</span></td></tr>
+        <tr><td>Kontrollen</td><td>④ Kontrollen</td><td><span class="pill muted">Umgruppiert</span></td></tr>
+        <tr><td>Risiken</td><td>⑤ Risiken</td><td><span class="pill muted">Umgruppiert</span></td></tr>
+        <tr><td>Dienstleister</td><td>① Assets (Layer) + ② CIF (Lieferanten-Kaskade)</td><td><span class="pill blue">Integriert</span></td></tr>
+        <tr><td>Incidents</td><td>⑥ Incidents</td><td><span class="pill muted">Umgruppiert</span></td></tr>
+        <tr><td>BCM + Audit</td><td>⑥ Audit & BCM (zusammengelegt)</td><td><span class="pill blue">Verschmolzen</span></td></tr>
+        <tr><td>KPIs</td><td>⑥ KPIs</td><td><span class="pill muted">Umgruppiert</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- ═══════════════════════════════════════════ TAB 4: Schutzbedarfs-UX ═══════════════════════════════════════════ -->
+  <div id="assessment" class="tab-content">
+    <h2>Schutzbedarfsfeststellung — Workflow</h2>
+
+    <div class="info-box">
+      <strong>Audit-sicher:</strong> Alle 6 Impact Types × 4 Schutzziele = 24 Felder pro Informationswert — keine Lücken.
+      Smart Defaults füllen ~16 Felder vor. Justification nur für treibende Impacts (Pflicht).
+      Nach der Bewertung prüft das System automatisch CIF-Eskalation.
+    </div>
+
+    <h3>Schritt-für-Schritt</h3>
+    <div class="stepper">
+      <div class="step done">
+        <div class="step-line"></div>
+        <div class="step-circle">✓</div>
+        <div class="step-label">Informationswert<br>auswählen</div>
+      </div>
+      <div class="step current">
+        <div class="step-line"></div>
+        <div class="step-circle">2</div>
+        <div class="step-label">Impact-Matrix<br>bewerten</div>
+      </div>
+      <div class="step upcoming">
+        <div class="step-line"></div>
+        <div class="step-circle">3</div>
+        <div class="step-label">Justification<br>schreiben</div>
+      </div>
+      <div class="step upcoming">
+        <div class="step-line"></div>
+        <div class="step-circle">4</div>
+        <div class="step-label">Ergebnis +<br>CIF prüfen</div>
+      </div>
+      <div class="step upcoming">
+        <div class="step-circle">5</div>
+        <div class="step-label">Vererbung<br>bestätigen</div>
+      </div>
+    </div>
+
+    <h3>Impact-Matrix: "Private Keys" (Beispiel)</h3>
+    <div class="assess-grid">
+      <div class="assess-cell header"></div>
+      <div class="assess-cell header">🔒 C</div>
+      <div class="assess-cell header">✏️ I</div>
+      <div class="assess-cell header">⏱ A</div>
+      <div class="assess-cell header">🪪 AU</div>
+
+      <div class="assess-cell row-label"><span class="dot red"></span> Financial</div>
+      <td class="assess-cell"><select class="assess-select"><option>sehr_hoch</option></select><button class="justify-btn has-text">📝 ✓</button></td>
+      <td class="assess-cell"><select class="assess-select"><option>sehr_hoch</option></select><button class="justify-btn has-text">📝 ✓</button></td>
+      <td class="assess-cell"><select class="assess-select"><option>hoch</option></select></td>
+      <td class="assess-cell"><select class="assess-select"><option>sehr_hoch</option></select><button class="justify-btn has-text">📝 ✓</button></td>
+
+      <div class="assess-cell row-label"><span class="dot yellow"></span> Operational</div>
+      <td class="assess-cell"><select class="assess-select prefilled"><option>normal</option></select></td>
+      <td class="assess-cell"><select class="assess-select"><option>hoch</option></select></td>
+      <td class="assess-cell"><select class="assess-select"><option>hoch</option></select></td>
+      <td class="assess-cell"><select class="assess-select"><option>hoch</option></select></td>
+
+      <div class="assess-cell row-label"><span class="dot yellow"></span> Governance</div>
+      <td class="assess-cell"><select class="assess-select"><option>hoch</option></select></td>
+      <td class="assess-cell"><select class="assess-select"><option>hoch</option></select></td>
+      <td class="assess-cell"><select class="assess-select prefilled"><option>normal</option></select></td>
+      <td class="assess-cell"><select class="assess-select"><option>hoch</option></select></td>
+
+      <div class="assess-cell row-label"><span class="dot green"></span> Reputation</div>
+      <td class="assess-cell"><select class="assess-select"><option>hoch</option></select></td>
+      <td class="assess-cell"><select class="assess-select prefilled"><option>normal</option></select></td>
+      <td class="assess-cell"><select class="assess-select prefilled"><option>normal</option></select></td>
+      <td class="assess-cell"><select class="assess-select prefilled"><option>normal</option></select></td>
+
+      <div class="assess-cell row-label"><span class="dot green"></span> Social</div>
+      <td class="assess-cell"><select class="assess-select prefilled"><option>normal</option></select></td>
+      <td class="assess-cell"><select class="assess-select prefilled"><option>normal</option></select></td>
+      <td class="assess-cell"><select class="assess-select prefilled"><option>normal</option></select></td>
+      <td class="assess-cell"><select class="assess-select prefilled"><option>normal</option></select></td>
+
+      <div class="assess-cell row-label"><span class="dot green"></span> Environmental</div>
+      <td class="assess-cell"><select class="assess-select prefilled"><option>normal</option></select></td>
+      <td class="assess-cell"><select class="assess-select prefilled"><option>normal</option></select></td>
+      <td class="assess-cell"><select class="assess-select prefilled"><option>normal</option></select></td>
+      <td class="assess-cell"><select class="assess-select prefilled"><option>normal</option></select></td>
+    </div>
+
+    <h3>Ergebnis (Maximalprinzip) + CIF-Check</h3>
+    <div style="display: flex; gap: 16px; margin-top: 12px; margin-bottom: 16px;">
+      <div class="card" style="flex:1; text-align: center;">
+        <div class="card-label">Vertraulichkeit</div>
+        <div class="card-value" style="font-size: 20px; color: var(--red);">sehr_hoch</div>
+        <div class="card-sub">Treiber: Financial</div>
+      </div>
+      <div class="card" style="flex:1; text-align: center;">
+        <div class="card-label">Integrität</div>
+        <div class="card-value" style="font-size: 20px; color: var(--red);">sehr_hoch</div>
+        <div class="card-sub">Treiber: Financial</div>
+      </div>
+      <div class="card" style="flex:1; text-align: center;">
+        <div class="card-label">Verfügbarkeit</div>
+        <div class="card-value" style="font-size: 20px; color: var(--yellow);">hoch</div>
+        <div class="card-sub">Treiber: Financial + Ops</div>
+      </div>
+      <div class="card" style="flex:1; text-align: center;">
+        <div class="card-label">Authentizität</div>
+        <div class="card-value" style="font-size: 20px; color: var(--red);">sehr_hoch</div>
+        <div class="card-sub">Treiber: Financial</div>
+      </div>
+    </div>
+
+    <div class="section" style="border-color: rgba(239,68,68,0.3); background: rgba(239,68,68,0.03);">
+      <div style="display: flex; align-items: center; gap: 16px;">
+        <div style="font-size: 32px;">⚠️</div>
+        <div>
+          <strong style="color: var(--red);">CIF-Eskalations-Hinweis</strong><br>
+          <span style="font-size: 13px;">
+            Dieser Informationswert hat Schutzbedarf "sehr_hoch" in 3 von 4 Schutzzielen.
+            Er stützt den Prozess <strong>"Backup Key Recovery"</strong> (Krit. Unterstützungsprozess).
+            → SPOF-Prüfung empfohlen. Falls SPOF: Prozess wird zu <span class="pill kern">Kern (CIF)</span> hochgestuft.
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <div class="annotation">
+      ⚡ <strong>Effizienz:</strong> 24 Felder, ~16 per Default vorbelegt, ~8 manuell anpassen, ~2-3 Justifications schreiben.
+      Pro Informationswert: <strong>~2 Min statt ~15 Min</strong>. CIF-Check ist automatisch — der Bewerter wird nur bei Eskalation benachrichtigt.
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════ TAB 5: Justification ═══════════════════════════════════════════ -->
+  <div id="justification" class="tab-content">
+    <h2>Justification-Konzept</h2>
+
+    <div class="info-box">
+      <strong>Regel:</strong> Jedes Schutzziel braucht eine textuelle Begründung für den treibenden Impact Type (höchster Wert).
+      Andere Impacts mit "hoch"/"sehr_hoch" → kurze Begründung empfohlen. Impacts mit "normal" (Default) → automatische Standardbegründung.
+    </div>
+
+    <h3>Justification-Hierarchie</h3>
+    <div class="section">
+      <div style="display: grid; grid-template-columns: auto 1fr; gap: 16px; align-items: start;">
+        <div style="text-align: center;">
+          <div style="width: 40px; height: 40px; background: var(--red); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; margin: 0 auto 4px;">!</div>
+          <div style="font-size: 11px; color: var(--red); font-weight: 600;">PFLICHT</div>
+        </div>
+        <div>
+          <strong>Treibender Impact Type pro Schutzziel</strong><br>
+          <span style="font-size: 13px; color: var(--text-muted);">Ausführliche textuelle Begründung. Beispiel: Private Keys → C → Financial (sehr_hoch):</span>
+          <div style="background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 12px; margin-top: 8px; font-size: 13px; font-style: italic; color: var(--text-muted);">
+            "Kompromittierung der Private Keys ermöglicht unautorisierten Zugriff auf Kundenwallets.
+            Geschätztes Schadensvolumen >500k EUR basierend auf aktuellem AuM.
+            Verstoß gegen MiCAR Art. 75 (Verwahrungspflichten)."
+          </div>
+        </div>
+
+        <div style="text-align: center;">
+          <div style="width: 40px; height: 40px; background: var(--yellow); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; color: #000; margin: 0 auto 4px;">~</div>
+          <div style="font-size: 11px; color: var(--yellow); font-weight: 600;">BEI BEDARF</div>
+        </div>
+        <div>
+          <strong>Nicht-treibende Impacts mit "hoch" oder "sehr_hoch"</strong><br>
+          <span style="font-size: 13px; color: var(--text-muted);">Kurze Begründung (1-2 Sätze) oder Template-Auswahl.</span>
+        </div>
+
+        <div style="text-align: center;">
+          <div style="width: 40px; height: 40px; background: var(--border); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; margin: 0 auto 4px;">—</div>
+          <div style="font-size: 11px; color: var(--text-muted); font-weight: 600;">AUTO</div>
+        </div>
+        <div>
+          <strong>Impacts mit "normal" (Smart Default)</strong><br>
+          <span style="font-size: 13px; color: var(--text-muted);">System generiert: "Standardbewertung — keine erhöhte Schadensauswirkung festgestellt."</span>
+        </div>
+      </div>
+    </div>
+
+    <h3>Templates (Beschleuniger)</h3>
+    <table class="matrix">
+      <thead><tr><th>Impact Type</th><th>Stufe</th><th>Template</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>Financial</td>
+          <td><span class="pill red">sehr_hoch</span></td>
+          <td style="font-size:12px;color:var(--text-muted);">"Verlust/Kompromittierung führt zu Schaden > [BETRAG] EUR durch [GRUND]. Verstoß gegen [REGULIERUNG]."</td>
+        </tr>
+        <tr>
+          <td>Operational</td>
+          <td><span class="pill red">sehr_hoch</span></td>
+          <td style="font-size:12px;color:var(--text-muted);">"Vollständige Unterbrechung von [PROZESS] für > [DAUER]. Kein Workaround innerhalb RTO."</td>
+        </tr>
+        <tr>
+          <td>Governance</td>
+          <td><span class="pill yellow">hoch</span></td>
+          <td style="font-size:12px;color:var(--text-muted);">"Verstoß gegen [GESETZ]. Aufsichtsrechtliche Konsequenzen gemäß [ARTIKEL]."</td>
+        </tr>
+        <tr>
+          <td>Reputation</td>
+          <td><span class="pill yellow">hoch</span></td>
+          <td style="font-size:12px;color:var(--text-muted);">"Öffentliche Bekanntheit wahrscheinlich. Vertrauensverlust bei [STAKEHOLDER], Kundenverlust ~[X]%."</td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="annotation">
+      💡 <strong>[PLATZHALTER]</strong> werden vom Bewerter mit konkreten Werten ersetzt. System validiert: alle Platzhalter ausgefüllt → Status "abgeschlossen".
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════ TAB 6: Modellierung ═══════════════════════════════════════════ -->
+  <div id="modellierung" class="tab-content">
+    <h2>Phase 3 — Modellierung: Zwei Kataloge, eine Seite</h2>
+
+    <div class="info-box">
+      <strong>Kernidee:</strong> BSI und DORA sind zwei fundamental unterschiedliche Kataloge.
+      BSI-Bausteine sind <strong>asset-bezogen</strong> (welches IT-System braucht welche Sicherheitsanforderungen?).
+      DORA-Anforderungen sind <strong>prozess- und funktionsbezogen</strong> (welche organisatorischen Pflichten gelten für CIF-Prozesse?).
+      Beide leben auf einer Seite als zwei Tabs — verbunden durch die Anforderungsstufe (Basis/Standard/Kern).
+    </div>
+
+    <h3>Seiten-Layout: Zwei Tabs auf einer Modellierungs-Seite</h3>
+    <div class="section">
+      <div style="display: flex; gap: 2px; margin-bottom: 16px; border-bottom: 2px solid var(--border);">
+        <div style="padding: 10px 24px; background: rgba(99,102,241,0.15); color: var(--primary-light); font-weight: 600; font-size: 14px; border-bottom: 2px solid var(--primary); margin-bottom: -2px; border-radius: 8px 8px 0 0;">
+          📋 BSI-Bausteine
+        </div>
+        <div style="padding: 10px 24px; color: var(--text-muted); font-size: 14px; cursor: pointer;">
+          🇪🇺 DORA-Anforderungen
+        </div>
+      </div>
+
+      <h3 style="margin-top: 0;">Tab 1: BSI-Bausteine (asset-bezogen)</h3>
+      <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 16px;">
+        Zuordnung von BSI-Kompendium-Bausteinen zu konkreten Assets. Gefiltert nach Anforderungsstufe des zugehörigen Prozesses.
+      </p>
+      <table class="matrix">
+        <thead>
+          <tr>
+            <th>Asset</th>
+            <th>Layer</th>
+            <th>Anforderungsstufe</th>
+            <th>Baustein</th>
+            <th>Anforderungen</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Azure Key Vault</strong></td>
+            <td><span class="pill blue">IT Infra</span></td>
+            <td><span class="stufe-badge kern" style="font-size:11px;">Kern</span></td>
+            <td>SYS.1.1</td>
+            <td style="font-size:12px;">Basis + Standard + Erhöht</td>
+            <td><span class="pill yellow">12/18</span></td>
+          </tr>
+          <tr>
+            <td><strong>Fireblocks</strong></td>
+            <td><span class="pill blue">Anwendung</span></td>
+            <td><span class="stufe-badge kern" style="font-size:11px;">Kern</span></td>
+            <td>APP.3.2</td>
+            <td style="font-size:12px;">Basis + Standard + Erhöht</td>
+            <td><span class="pill yellow">8/14</span></td>
+          </tr>
+          <tr>
+            <td><strong>Personio</strong></td>
+            <td><span class="pill blue">Anwendung</span></td>
+            <td><span class="stufe-badge basis" style="font-size:11px;">Basis</span></td>
+            <td>APP.1.1</td>
+            <td style="font-size:12px;">nur Basis</td>
+            <td><span class="pill green">6/6</span></td>
+          </tr>
+          <tr>
+            <td><strong>Serverraum</strong></td>
+            <td><span class="pill blue">Physical</span></td>
+            <td><span class="stufe-badge standard" style="font-size:11px;">Standard</span></td>
+            <td>INF.2</td>
+            <td style="font-size:12px;">Basis + Standard</td>
+            <td><span class="pill yellow">9/12</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="annotation">
+      💡 <strong>Anforderungsstufe bestimmt den Scope:</strong> Ein Basis-Asset sieht nur Basis-Anforderungen des Bausteins.
+      Ein Kern-Asset sieht Basis + Standard + Erhöht. Das reduziert die Arbeit erheblich — Basis-Assets (Managementprozesse)
+      haben deutlich weniger Anforderungen abzuarbeiten.
+    </div>
+
+    <div class="section">
+      <div style="display: flex; gap: 2px; margin-bottom: 16px; border-bottom: 2px solid var(--border);">
+        <div style="padding: 10px 24px; color: var(--text-muted); font-size: 14px; cursor: pointer;">
+          📋 BSI-Bausteine
+        </div>
+        <div style="padding: 10px 24px; background: rgba(99,102,241,0.15); color: var(--primary-light); font-weight: 600; font-size: 14px; border-bottom: 2px solid var(--primary); margin-bottom: -2px; border-radius: 8px 8px 0 0;">
+          🇪🇺 DORA-Anforderungen
+        </div>
+      </div>
+
+      <h3 style="margin-top: 0;">Tab 2: DORA-Anforderungen (prozess-/funktionsbezogen)</h3>
+      <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 16px;">
+        DORA-Artikel und RTS/ITS werden Prozessen und Funktionen zugeordnet — nicht einzelnen Assets.
+        Die 5 DORA-Säulen bilden die Struktur. Welche Anforderungen gelten, hängt von der Anforderungsstufe ab.
+      </p>
+
+      <div style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 24px;">
+        <div class="card" style="padding: 12px; text-align: center; border-color: rgba(99,102,241,0.3);">
+          <div style="font-size: 20px; margin-bottom: 4px;">🏛️</div>
+          <div style="font-size: 11px; font-weight: 600;">I. ICT Risk<br>Management</div>
+          <div style="font-size: 10px; color: var(--text-muted); margin-top: 4px;">Art. 5–16</div>
+        </div>
+        <div class="card" style="padding: 12px; text-align: center;">
+          <div style="font-size: 20px; margin-bottom: 4px;">🚨</div>
+          <div style="font-size: 11px; font-weight: 600;">II. Incident<br>Reporting</div>
+          <div style="font-size: 10px; color: var(--text-muted); margin-top: 4px;">Art. 17–23</div>
+        </div>
+        <div class="card" style="padding: 12px; text-align: center;">
+          <div style="font-size: 20px; margin-bottom: 4px;">🧪</div>
+          <div style="font-size: 11px; font-weight: 600;">III. Resilience<br>Testing</div>
+          <div style="font-size: 10px; color: var(--text-muted); margin-top: 4px;">Art. 24–27</div>
+        </div>
+        <div class="card" style="padding: 12px; text-align: center;">
+          <div style="font-size: 20px; margin-bottom: 4px;">🏢</div>
+          <div style="font-size: 11px; font-weight: 600;">IV. Third-Party<br>Risk</div>
+          <div style="font-size: 10px; color: var(--text-muted); margin-top: 4px;">Art. 28–44</div>
+        </div>
+        <div class="card" style="padding: 12px; text-align: center;">
+          <div style="font-size: 20px; margin-bottom: 4px;">🔄</div>
+          <div style="font-size: 11px; font-weight: 600;">V. Information<br>Sharing</div>
+          <div style="font-size: 10px; color: var(--text-muted); margin-top: 4px;">Art. 45</div>
+        </div>
+      </div>
+
+      <table class="matrix">
+        <thead>
+          <tr>
+            <th>DORA-Säule</th>
+            <th>Artikel/RTS</th>
+            <th>Anforderung</th>
+            <th>Gilt ab Stufe</th>
+            <th>Zugeordneter Prozess</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>I. ICT Risk Mgmt</td>
+            <td>Art. 6(1)</td>
+            <td style="font-size:12px;">ICT Risk Management Framework dokumentieren und pflegen</td>
+            <td><span class="stufe-badge basis" style="font-size:10px;">Basis</span></td>
+            <td style="font-size:12px;">Alle Prozesse</td>
+            <td><span class="pill green">umgesetzt</span></td>
+          </tr>
+          <tr>
+            <td>I. ICT Risk Mgmt</td>
+            <td>Art. 8(1)</td>
+            <td style="font-size:12px;">Identifikation aller ICT-Assets und Abhängigkeiten</td>
+            <td><span class="stufe-badge basis" style="font-size:10px;">Basis</span></td>
+            <td style="font-size:12px;">Alle Prozesse</td>
+            <td><span class="pill yellow">in Umsetzung</span></td>
+          </tr>
+          <tr style="background: rgba(239,68,68,0.03);">
+            <td>II. Incidents</td>
+            <td>Art. 19(1)</td>
+            <td style="font-size:12px;">Meldung schwerwiegender ICT-Vorfälle: Initial 4h, Zwischen 72h, Abschluss 1M</td>
+            <td><span class="stufe-badge standard" style="font-size:10px;">Standard</span></td>
+            <td style="font-size:12px;">CIF-Prozesse + Standard</td>
+            <td><span class="pill yellow">in Umsetzung</span></td>
+          </tr>
+          <tr style="background: rgba(239,68,68,0.03);">
+            <td>III. Testing</td>
+            <td>Art. 26(1)</td>
+            <td style="font-size:12px;">Threat-Led Penetration Testing (TLPT) für kritische Funktionen</td>
+            <td><span class="stufe-badge kern" style="font-size:10px;">Kern</span></td>
+            <td style="font-size:12px;">Nur CIF-Prozesse</td>
+            <td><span class="pill muted">geplant</span></td>
+          </tr>
+          <tr style="background: rgba(239,68,68,0.03);">
+            <td>IV. Third-Party</td>
+            <td>Art. 28(1)</td>
+            <td style="font-size:12px;">Vertragliche Anforderungen an ICT-Drittanbieter</td>
+            <td><span class="stufe-badge standard" style="font-size:10px;">Standard</span></td>
+            <td style="font-size:12px;">Standard + Kern</td>
+            <td><span class="pill yellow">in Umsetzung</span></td>
+          </tr>
+          <tr style="background: rgba(239,68,68,0.05);">
+            <td>IV. Third-Party</td>
+            <td>Art. 28(8)</td>
+            <td style="font-size:12px;">Exit-Strategie für CIF-stützende ICT-Dienstleister</td>
+            <td><span class="stufe-badge kern" style="font-size:10px;">Kern</span></td>
+            <td style="font-size:12px;">Nur CIF-Prozesse</td>
+            <td><span class="pill red">offen</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="annotation">
+      ⚡ <strong>Anforderungsstufe als Filter:</strong> Wenn ein Prozess auf "Basis" steht, sieht der User nur die Grundpflichten (Art. 5-16 Basics).
+      Bei "Standard" kommen Incident-Meldepflichten und Vertragsanforderungen dazu.
+      Bei "Kern" (CIF) kommen TLPT, Exit-Strategien, erweiterte Meldepflichten und strenge Drittanbieter-Anforderungen hinzu.
+      Das System blendet irrelevante Anforderungen automatisch aus — weniger Noise, schnelleres Arbeiten.
+    </div>
+
+    <h3>Vergleich: BSI vs. DORA in der Modellierung</h3>
+    <div class="compare-grid">
+      <div class="compare-col" style="border-color: rgba(59,130,246,0.3);">
+        <div class="compare-label" style="color: var(--blue);">📋 BSI-Bausteine</div>
+        <ul class="check-list">
+          <li><strong>Bezug:</strong> Pro Asset (IT-System, Anwendung, Raum)</li>
+          <li><strong>Katalog:</strong> BSI IT-Grundschutz-Kompendium (SYS, APP, INF, etc.)</li>
+          <li><strong>Granularität:</strong> Einzelne technische Anforderungen pro Baustein</li>
+          <li><strong>Stufen:</strong> Basis → Standard → Erhöht (aus BSI-Kompendium)</li>
+          <li><strong>Frage:</strong> "Welche Sicherheitsanforderungen braucht dieses IT-System?"</li>
+          <li><strong>Output:</strong> Anforderungsliste pro Asset mit Umsetzungsstatus</li>
+        </ul>
+      </div>
+      <div class="compare-col" style="border-color: rgba(249,115,22,0.3);">
+        <div class="compare-label" style="color: var(--orange);">🇪🇺 DORA-Anforderungen</div>
+        <ul class="check-list">
+          <li><strong>Bezug:</strong> Pro Prozess / Funktion / Organisation</li>
+          <li><strong>Katalog:</strong> DORA-Verordnung (EU 2022/2554) + RTS/ITS</li>
+          <li><strong>Granularität:</strong> Organisatorische + technische Pflichten (Artikel-Ebene)</li>
+          <li><strong>Stufen:</strong> Basis → Standard → Kern (aus CIF-Einstufung)</li>
+          <li><strong>Frage:</strong> "Welche DORA-Pflichten gelten für diesen CIF-Prozess?"</li>
+          <li><strong>Output:</strong> Pflichtenliste pro Prozess/Funktion mit Compliance-Status</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="section" style="border-color: rgba(6,182,212,0.3); background: rgba(6,182,212,0.03);">
+      <h3 style="color: var(--cyan); margin-bottom: 12px;">Verbindungspunkt: Anforderungsstufe</h3>
+      <p style="font-size: 14px; margin-bottom: 12px;">
+        Beide Kataloge nutzen die Anforderungsstufe als gemeinsamen Filter — sie kommt aus Phase 2 (Schutzbedarfsfeststellung + CIF-Einstufung).
+      </p>
+      <div style="font-family: monospace; font-size: 13px; line-height: 2; padding: 8px 0;">
+        <div>Phase 2: Prozesskategorie + Schutzbedarf + SPOF → <strong>Anforderungsstufe</strong> (Basis / Standard / Kern)</div>
+        <div style="padding-left: 48px;">↓</div>
+        <div style="padding-left: 48px;">├─ BSI: Anforderungsstufe bestimmt Baustein-Scope (Basis / Standard / Erhöht)</div>
+        <div style="padding-left: 48px;">└─ DORA: Anforderungsstufe bestimmt Pflichten-Scope (Grundpflichten → volle CIF-Pflichten)</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════ TAB 7: Vererbung ═══════════════════════════════════════════ -->
+  <div id="inheritance" class="tab-content">
+    <h2>Vererbung, Heatmap & CIF-Übersicht</h2>
+
+    <div class="info-box">
+      <strong>Maximalprinzip + CIF:</strong> Schutzbedarf kaskadiert von Informationswerten entlang der Asset-Kette.
+      Die Heatmap zeigt den berechneten Schutzbedarf. Daneben: CIF-Status und Anforderungsstufe pro Prozess.
+    </div>
+
+    <h3>Vererbungskette (Beispiel)</h3>
+    <div class="section">
+      <div style="font-family: monospace; font-size: 13px; line-height: 2.2;">
+        <div>
+          <span class="stufe-badge kern" style="font-size:11px;">Kern</span>
+          <span class="pill red">CIF</span>
+          <strong>Transaction Management</strong> (Grouped Process)
+        </div>
+        <div style="padding-left: 24px;">
+          └─ <span class="pill red">SH</span>
+          <strong>Invoicing to Partners</strong> (Process)
+          <span style="color:var(--text-muted);">← max(Private Keys, Tx Logs)</span>
+        </div>
+        <div style="padding-left: 48px;">
+          ├─ <span class="pill red">SH</span> Private Keys (Info) — C:SH I:SH A:H AU:SH
+        </div>
+        <div style="padding-left: 48px;">
+          ├─ <span class="pill yellow">H</span> Transaction Logs (Info) — C:N I:H A:H AU:H
+        </div>
+        <div style="padding-left: 48px;">
+          ├─ <span class="pill red">SH</span> Fireblocks (App) ← erbt von Private Keys
+        </div>
+        <div style="padding-left: 72px;">
+          └─ <span class="pill orange">Dienstleister</span> Fireblocks Inc. <span class="pill red">ICT für CIF</span>
+        </div>
+        <div style="padding-left: 72px;">
+          └─ <span class="pill red">SH</span> Azure Key Vault (IT Infra) ← erbt
+        </div>
+        <div style="padding-left: 96px;">
+          └─ <span class="pill red">SH</span> Data Center Microsoft (Physical)
+        </div>
+      </div>
+    </div>
+
+    <h3>Prozess-Heatmap mit CIF-Status</h3>
+    <div class="section">
+      <table class="matrix">
+        <thead>
+          <tr>
+            <th>Prozess</th>
+            <th>Kategorie</th>
+            <th>Stufe</th>
+            <th>CIF</th>
+            <th style="text-align:center;">C</th>
+            <th style="text-align:center;">I</th>
+            <th style="text-align:center;">A</th>
+            <th style="text-align:center;">AU</th>
+            <th>SPOF</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr style="background:rgba(239,68,68,0.03);">
+            <td><strong>Kryptoverwahrung</strong></td>
+            <td><span style="font-size:11px;">Kernprozess</span></td>
+            <td><span class="pill kern">Kern</span></td>
+            <td><span class="pill red">CIF</span></td>
+            <td style="text-align:center;"><span class="pill red">SH</span></td>
+            <td style="text-align:center;"><span class="pill red">SH</span></td>
+            <td style="text-align:center;"><span class="pill red">SH</span></td>
+            <td style="text-align:center;"><span class="pill red">SH</span></td>
+            <td>—</td>
+          </tr>
+          <tr style="background:rgba(239,68,68,0.03);">
+            <td><strong>Schlüsselverwaltung</strong></td>
+            <td><span style="font-size:11px;">Krit. Unterstützung</span></td>
+            <td><span class="pill kern">Kern</span></td>
+            <td><span class="pill red">CIF</span></td>
+            <td style="text-align:center;"><span class="pill red">SH</span></td>
+            <td style="text-align:center;"><span class="pill red">SH</span></td>
+            <td style="text-align:center;"><span class="pill yellow">H</span></td>
+            <td style="text-align:center;"><span class="pill red">SH</span></td>
+            <td><span class="pill red">SPOF</span></td>
+          </tr>
+          <tr>
+            <td><strong>Monitoring</strong></td>
+            <td><span style="font-size:11px;">Krit. Unterstützung</span></td>
+            <td><span class="pill standard">Standard</span></td>
+            <td><span class="pill muted">—</span></td>
+            <td style="text-align:center;"><span class="pill muted">N</span></td>
+            <td style="text-align:center;"><span class="pill yellow">H</span></td>
+            <td style="text-align:center;"><span class="pill yellow">H</span></td>
+            <td style="text-align:center;"><span class="pill muted">N</span></td>
+            <td><span class="pill green">OK</span></td>
+          </tr>
+          <tr>
+            <td><strong>HR Onboarding</strong></td>
+            <td><span style="font-size:11px;">Unterstützung</span></td>
+            <td><span class="pill basis">Basis</span></td>
+            <td><span class="pill muted">—</span></td>
+            <td style="text-align:center;"><span class="pill yellow">H</span></td>
+            <td style="text-align:center;"><span class="pill muted">N</span></td>
+            <td style="text-align:center;"><span class="pill muted">N</span></td>
+            <td style="text-align:center;"><span class="pill muted">N</span></td>
+            <td>—</td>
+          </tr>
+          <tr>
+            <td><strong>Strategieplanung</strong></td>
+            <td><span style="font-size:11px;">Management</span></td>
+            <td><span class="pill basis">Basis</span></td>
+            <td><span class="pill muted">—</span></td>
+            <td style="text-align:center;"><span class="pill muted">N</span></td>
+            <td style="text-align:center;"><span class="pill muted">N</span></td>
+            <td style="text-align:center;"><span class="pill muted">N</span></td>
+            <td style="text-align:center;"><span class="pill muted">N</span></td>
+            <td>—</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>Fortschritt</h3>
+    <div class="section">
+      <div class="progress-row">
+        <span class="progress-label">Informationswerte bewertet (90)</span>
+        <div class="progress-bar"><div class="progress-fill" style="width:34%;background:var(--yellow);"></div></div>
+        <span style="font-size:13px;font-weight:600;min-width:40px;text-align:right;color:var(--yellow);">34%</span>
+      </div>
+      <div class="progress-row">
+        <span class="progress-label">Justifications (Pflicht)</span>
+        <div class="progress-bar"><div class="progress-fill" style="width:22%;background:var(--yellow);"></div></div>
+        <span style="font-size:13px;font-weight:600;min-width:40px;text-align:right;color:var(--yellow);">22%</span>
+      </div>
+      <div class="progress-row">
+        <span class="progress-label">CIF-Einstufung abgeschlossen</span>
+        <div class="progress-bar"><div class="progress-fill" style="width:45%;background:var(--blue);"></div></div>
+        <span style="font-size:13px;font-weight:600;min-width:40px;text-align:right;color:var(--blue);">45%</span>
+      </div>
+      <div class="progress-row">
+        <span class="progress-label">SPOF-Prüfungen durchgeführt</span>
+        <div class="progress-bar"><div class="progress-fill" style="width:18%;background:var(--red);"></div></div>
+        <span style="font-size:13px;font-weight:600;min-width:40px;text-align:right;color:var(--red);">18%</span>
+      </div>
+      <div class="progress-row">
+        <span class="progress-label">Lieferanten-Kaskade (DORA)</span>
+        <div class="progress-bar"><div class="progress-fill" style="width:12%;background:var(--red);"></div></div>
+        <span style="font-size:13px;font-weight:600;min-width:40px;text-align:right;color:var(--red);">12%</span>
+      </div>
+    </div>
+
+    <div class="annotation">
+      ⚡ <strong>Key Insight:</strong> Nur 90 Informationswerte werden manuell bewertet. Alle anderen Assets erben automatisch.
+      CIF-Status + Anforderungsstufe werden aus Prozesskategorie + Schutzbedarf + SPOF berechnet — nicht manuell gesetzt.
+      Die Lieferanten-Kaskade ergibt sich automatisch aus der Verknüpfung: Lieferant stützt CIF-Prozess → ICT-Dienstleister für CIF.
+    </div>
+  </div>
+</div>
+
+<script>
+function showTab(id) {
+  document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  event.target.classList.add('active');
+}
+</script>
+</body>
+</html>
